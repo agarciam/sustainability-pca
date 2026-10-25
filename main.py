@@ -53,9 +53,9 @@ INDICATORS = {
         "name": "Public-network water coverage",
         "abbreviation": "Water",
     },
-    "cobertura_drenaje_pct": {
+    "cobertura_drenaje_red_publica_pct": {
         "name": "Drainage coverage",
-        "abbreviation": "Drainage",
+        "abbreviation": "Sewage",
     },
     "caudal_tratado_2018_lps_por_10000_hab_2020": {
         "name": "Treated wastewater flow per 10,000 inhabitants",
@@ -163,7 +163,7 @@ summary.index = [
     "Establishments",
     "Employment",
     "Water",
-    "Drainage",
+    "Sewage",
     "Treatment",
     "Schooling",
     "Formality",
@@ -198,7 +198,7 @@ eigval, eigvec = np.linalg.eig(S)
 ## Heatmap of correlation matrix
 """
 
-fig, ax = plt.subplots(figsize=(8, 7))
+fig, ax = plt.subplots(figsize=(10, 8))
 sns.heatmap(
     S,
     cmap="RdBu_r",
@@ -431,53 +431,35 @@ plt.savefig(
     biplots.
 """
 
-pcs = ["PC1", "PC2"]
+pcs = ["Component weights", "Correlation loadings"]
 
-weights_df = pd.DataFrame(
-    component_weights[:, :2],
+
+values = np.concatenate([component_weights[:, :1], correlation_loadings[:, :1]], axis=1)
+
+df = pd.DataFrame(
+    values, 
     index=data.columns,
     columns=pcs
 )
 
-correlation_df = pd.DataFrame(
-    correlation_loadings[:, :2],
-    index=data.columns,
-    columns=pcs
-)
-
-fig, axes = plt.subplots(1, 2, figsize=(10, 6))
+fig, axes = plt.subplots(figsize=(8, 8))
 
 # Component weights
 sns.heatmap(
-    weights_df,
+    df,
     annot=True,
     fmt=".2f",
     cmap="RdBu_r",
     center=0,
     vmin=-1,
     vmax=1,
-    cbar=False,
-    ax=axes[0]
+    ax=axes,
+    cbar_kws={"label": "Values"},
 )
-axes[0].set_title("Component weights")
-axes[0].set_xlabel("")
-axes[0].set_ylabel("")
 
-# Correlation loadings: corr(variable, PC)
-sns.heatmap(
-    correlation_df,
-    annot=True,
-    fmt=".2f",
-    cmap="RdBu_r",
-    center=0,
-    vmin=-1,
-    vmax=1,
-    cbar_kws={"label": "Loading"},
-    ax=axes[1]
-)
-axes[1].set_title("Correlation loadings")
-axes[1].set_xlabel("")
-axes[1].set_ylabel("")
+axes.set_xlabel("")
+axes.set_ylabel("")
+
 
 fig.tight_layout()
 
@@ -487,8 +469,6 @@ plt.savefig(
     bbox_inches="tight"
 )
 
-
-
 """
 ###############################################################################
 ###  Biplot using component weights
@@ -497,7 +477,7 @@ plt.savefig(
 # Principal components to display
 i, j = 0, 1
 
-fig, ax = plt.subplots(figsize=(8, 8))
+fig, ax = plt.subplots(figsize=(10, 8))
 
 # State scores
 ax.scatter(scores[:, i], scores[:, j], s=25, alpha=0.7)
@@ -514,8 +494,8 @@ for k, state in enumerate(data.index):
 
 # Component weights
 for k, variable in enumerate(data.columns):
-    x = component_weights[k, i]
-    y = component_weights[k, j]
+    x = 4*component_weights[k, i]
+    y = 4*component_weights[k, j]
 
     ax.arrow(
         0, 0, x, y,
@@ -572,7 +552,7 @@ i, j = 0, 1
 # Standardized PC scores for the correlation biplot
 correlation_scores = scores / np.sqrt(eigenvalues)
 
-fig, ax = plt.subplots(figsize=(8, 8))
+fig, ax = plt.subplots(figsize=(10, 8))
 
 # State scores
 ax.scatter(
@@ -594,8 +574,8 @@ for k, state in enumerate(data.index):
 
 # Correlation loadings: each arrow coordinate is corr(variable, PC)
 for k, variable in enumerate(data.columns):
-    x = 2*correlation_loadings[k, i]
-    y = 2*correlation_loadings[k, j]
+    x = 1.5*correlation_loadings[k, i]
+    y = 1.5*correlation_loadings[k, j]
 
     ax.arrow(
         0, 0, x, y,
@@ -636,7 +616,7 @@ plt.savefig(
 
 """
 ###############################################################################
-### Linear regression
+### Linear regression: "Water ~ Schooling + Adequacy"
 """
 formula = (
     "Water ~ Schooling + Adequacy"
