@@ -183,6 +183,48 @@ summary.to_csv(path+"/files/descriptive_statistics.csv", float_format="%.2f")
 
 
 
+
+"""
+###############################################################################
+
+## Pairplot of variables
+"""
+sns.set_theme(style="white", context="paper")
+
+g = sns.pairplot(
+    data,
+    diag_kind="hist",
+    corner=True,
+    plot_kws={
+        "s": 35,
+        "alpha": 0.8,
+        "edgecolor": "white",
+        "linewidth": 0.4,
+    },
+    diag_kws={
+        "bins": 8,
+        "alpha": 0.8,
+    }
+)
+
+g.fig.set_size_inches(10, 8)
+
+for ax in g.axes.flatten():
+    if ax is not None:
+        ax.tick_params(labelsize=8)
+
+g.fig.tight_layout()
+
+
+plt.savefig(
+    path+"/figures/pairplot_indicators.png",
+    dpi=600,
+    bbox_inches="tight"
+)
+
+
+
+
 """
 ###############################################################################
 ### Standardize the indicators and plot a heatmap
@@ -227,42 +269,6 @@ plt.savefig(
 
 
 
-"""
-## Pairplot of variables
-"""
-sns.set_theme(style="white", context="paper")
-
-g = sns.pairplot(
-    data,
-    diag_kind="hist",
-    corner=True,
-    plot_kws={
-        "s": 35,
-        "alpha": 0.8,
-        "edgecolor": "white",
-        "linewidth": 0.4,
-    },
-    diag_kws={
-        "bins": 8,
-        "alpha": 0.8,
-    }
-)
-
-g.fig.set_size_inches(11, 11)
-
-for ax in g.axes.flatten():
-    if ax is not None:
-        ax.tick_params(labelsize=8)
-
-g.fig.tight_layout()
-
-
-plt.savefig(
-    path+"/figures/pairplot_indicators.png",
-    dpi=600,
-    bbox_inches="tight"
-)
-
 
 """
 ##############################################################################
@@ -283,39 +289,6 @@ component_weights = pca.components_.T.copy()
 
 correlation_loadings = component_weights * np.sqrt(eigenvalues)
 
-"""
-### Explained variance and loading heatmaps:
-    Proportion of variance explained by each principal component
-    and cumulative proportion of variance explained.
-"""
-
-
-fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-
-# Individual proportion of variance explained
-ax = axes[0]
-ticks = np.arange(pca.n_components_) + 1
-ax.plot(ticks, explained_ratio, marker="o")
-ax.set_xlabel("Principal Component")
-ax.set_ylabel("Proportion of Variance Explained")
-ax.set_ylim(0, 1)
-ax.set_xticks(ticks)
-
-# Cumulative proportion of variance explained
-ax = axes[1]
-ax.plot(ticks, explained_ratio.cumsum(), marker="o")
-ax.set_xlabel("Principal Component")
-ax.set_ylabel("Cumulative Proportion of Variance Explained")
-ax.set_ylim(0, 1)
-ax.set_xticks(ticks)
-
-fig.tight_layout()
-
-plt.savefig(
-    path+"/figures/pca_explained_variance.png",
-    dpi=600,
-    bbox_inches="tight"
-)
 
 
 """
@@ -353,24 +326,46 @@ print(f"Components above the MP bound: {mp_selected.tolist()}")
 
 # Plot
 
-fig, ax = plt.subplots(1, 2, figsize=(12, 4))
+fig, ax = plt.subplots(2, 1, figsize=(8, 8))
+
+
+# Visual comparison with the empirical eigenvalues
+ticks = np.arange(pca.n_components_) + 1
+ax[0].plot(
+    ticks,
+    explained_ratio,
+    marker="o",
+    label="PVE"
+)
+
+ax[0].axhline(
+    mp_upper/n_variables,
+    color="red",
+    linestyle="--",
+    label=rf"$\lambda_+/p = {mp_upper/n_variables:.2f}$"
+)
+
+ax[0].set_xlabel("Principal Component")
+ax[0].set_ylabel("Eigenvalue")
+ax[0].set_xticks(ticks)
+ax[0].legend()
 
 # Theoretical Marchenko-Pastur distribution
-ax[0].plot(
+ax[1].plot(
     lambda_grid,
     mp_density,
     linewidth=2,
     label="MP density"
 )
 
-ax[0].fill_between(
+ax[1].fill_between(
     lambda_grid,
     mp_density,
     alpha=0.20
 )
 
 # MP upper edge
-ax[0].axvline(
+ax[1].axvline(
     mp_upper,
     color="red",
     linestyle="--",
@@ -379,7 +374,7 @@ ax[0].axvline(
 )
 
 # Empirical PCA eigenvalues shown along the x-axis
-ax[0].scatter(
+ax[1].scatter(
     eigenvalues,
     np.zeros_like(eigenvalues),
     marker="|",
@@ -387,31 +382,10 @@ ax[0].scatter(
     label="PCA eigenvalues"
 )
 
-ax[0].set_xlabel("Eigenvalue")
-ax[0].set_ylabel(r"$\rho(\lambda)$")
-ax[0].legend()
-
-
-# Visual comparison with the empirical eigenvalues
-
-ax[1].plot(
-    ticks,
-    eigenvalues,
-    marker="o",
-    label="PCA eigenvalues"
-)
-
-ax[1].axhline(
-    mp_upper,
-    color="red",
-    linestyle="--",
-    label=rf"$\lambda_+ = {mp_upper:.2f}$"
-)
-
-ax[1].set_xlabel("Principal Component")
-ax[1].set_ylabel("Eigenvalue")
-ax[1].set_xticks(ticks)
+ax[1].set_xlabel("Eigenvalue")
+ax[1].set_ylabel(r"$\rho(\lambda)$")
 ax[1].legend()
+
 
 plt.grid()
 plt.tight_layout()
@@ -433,102 +407,68 @@ plt.savefig(
 
 pcs = ["Component weights", "Correlation loadings"]
 
+values = np.column_stack([
+    component_weights[:, 0],
+    correlation_loadings[:, 0]
+])
 
-values = np.concatenate([component_weights[:, :1], correlation_loadings[:, :1]], axis=1)
-
-df = pd.DataFrame(
-    values, 
+# Create DataFrame
+pc1_table = pd.DataFrame(
+    values,
     index=data.columns,
     columns=pcs
 )
 
-fig, axes = plt.subplots(figsize=(8, 8))
+pc1_table.index.name = "Indicator"
 
-# Component weights
-sns.heatmap(
-    df,
-    annot=True,
-    fmt=".2f",
-    cmap="RdBu_r",
-    center=0,
-    vmin=-1,
-    vmax=1,
-    ax=axes,
-    cbar_kws={"label": "Values"},
+# Export to LaTeX
+pc1_table.to_latex(
+    path + "/files/pc1_loadings.txt",
+    float_format="%.3f",
+    caption="Component weights and correlation loadings for PC1.",
+    label="tab:pc1_loadings",
+    escape=True,
 )
 
-axes.set_xlabel("")
-axes.set_ylabel("")
-
-
-fig.tight_layout()
-
-plt.savefig(
-    path+"/figures/pca_loading_heatmaps.png",
-    dpi=600,
-    bbox_inches="tight"
+# Export to CSV
+pc1_table.to_csv(
+    path + "/files/pc1_loadings.csv",
+    float_format="%.3f"
 )
+
+print(pc1_table.round(3))
 
 """
 ###############################################################################
-###  Biplot using component weights
+# --------------------------------------------------
+# Socioeconomic Development and Living Conditions Index
+# --------------------------------------------------
 """
 
-# Principal components to display
-i, j = 0, 1
+# Original PC1 scores
+sdlc = scores[:, 0].copy()
 
-fig, ax = plt.subplots(figsize=(10, 8))
+# Orient PC1 so that higher values indicate better
+# socioeconomic conditions (if necessary)
+if component_weights[data.columns.get_loc("Schooling"), 0] < 0:
+    sdlc = -sdlc
 
-# State scores
-ax.scatter(scores[:, i], scores[:, j], s=25, alpha=0.7)
+# Min-max normalization to [0, 100]
+sdlc_index = 100 * (sdlc - sdlc.min()) / (sdlc.max() - sdlc.min())
 
-for k, state in enumerate(data.index):
-    ax.text(
-        scores[k, i],
-        scores[k, j],
-        state,
-        fontsize=8,
-        ha="left",
-        va="bottom"
-    )
+# Results by state
+sdlc_results = pd.DataFrame({
+    "PC1_score": sdlc,
+    "SDLC_index": sdlc_index
+}, index=data.index)
 
-# Component weights
-for k, variable in enumerate(data.columns):
-    x = 4*component_weights[k, i]
-    y = 4*component_weights[k, j]
+# Rank states from highest to lowest
+sdlc_results = sdlc_results.sort_values("SDLC_index", ascending=False)
 
-    ax.arrow(
-        0, 0, x, y,
-        color="crimson",
-        alpha=0.75,
-        width=0.008,
-        head_width=0.08,
-        length_includes_head=True
-    )
+print(sdlc_results.round(2))
 
-    ax.text(
-        x, y, variable,
-        color="crimson",
-        fontsize=9
-    )
-
-# Reference lines and labels
-ax.axhline(0, color="0.8", lw=0.8)
-ax.axvline(0, color="0.8", lw=0.8)
-
-
-ax.set_xlabel(f"PC{i+1} ({100 * explained_ratio[i]:.1f}% of variance)")
-ax.set_ylabel(f"PC{j+1} ({100 * explained_ratio[j]:.1f}% of variance)")
-ax.set_title("Biplot using component weights")
-
-plt.grid()
-plt.savefig(
-    path+"/figures/biplot_component_loadings.png",
-    dpi=600,
-    bbox_inches="tight"
-)
-
-
+# Save results
+sdlc_results.to_csv(path+"/index/sdlc_index.csv")
 
 """
 ###############################################################################
@@ -552,7 +492,7 @@ i, j = 0, 1
 # Standardized PC scores for the correlation biplot
 correlation_scores = scores / np.sqrt(eigenvalues)
 
-fig, ax = plt.subplots(figsize=(10, 8))
+fig, ax = plt.subplots(figsize=(8, 8))
 
 # State scores
 ax.scatter(
@@ -574,8 +514,8 @@ for k, state in enumerate(data.index):
 
 # Correlation loadings: each arrow coordinate is corr(variable, PC)
 for k, variable in enumerate(data.columns):
-    x = 1.5*correlation_loadings[k, i]
-    y = 1.5*correlation_loadings[k, j]
+    x = correlation_loadings[k, i]
+    y = correlation_loadings[k, j]
 
     ax.arrow(
         0, 0, x, y,
@@ -602,8 +542,6 @@ ax.set_xlabel(
 ax.set_ylabel(
     f"PC{j+1} ({100 * explained_ratio[j]:.1f}% of variance)"
 )
-
-ax.set_title("Correlation biplot")
 
 plt.grid()
 plt.savefig(
@@ -659,9 +597,6 @@ table.to_latex(
     position="htbp"
 )
 
-
-
-
 """
 ###############################################################################
 ### Regression Diagnosis
@@ -680,7 +615,7 @@ cooks_distance = influence.cooks_distance[0]
 labels = np.asarray(modelo.model.data.row_labels).astype(str)
 n = len(residuals)
 
-fig, axes = plt.subplots(2, 2, figsize=(12, 9))
+fig, axes = plt.subplots(2, 2, figsize=(10, 8))
 
 # 1. Residuals versus fitted values
 ax = axes[0, 0]
@@ -689,7 +624,7 @@ smoothed = lowess(residuals, fitted, frac=0.7)
 ax.plot(smoothed[:, 0], smoothed[:, 1], color="crimson",
         label="LOWESS trend")
 ax.axhline(0, color="black", linestyle="--", linewidth=1)
-ax.set(xlabel="Fitted Water", ylabel="Residual")
+ax.set(xlabel="(a) Fitted Water", ylabel="Residual")
 ax.legend()
 
 # Label the three most extreme standardized residuals
@@ -700,7 +635,7 @@ for i in np.argsort(np.abs(standardized_residuals))[-3:]:
 # 2. Q–Q plot: comparison with a normal distribution
 ax = axes[0, 1]
 sm.qqplot(standardized_residuals, line="45", ax=ax)
-ax.set(xlabel="Theoretical normal quantiles",
+ax.set(xlabel="(b) Theoretical normal quantiles",
        ylabel="Observed quantiles")
 
 # 3. Scale–location plot: residual dispersion
@@ -709,7 +644,7 @@ scale = np.sqrt(np.abs(standardized_residuals))
 ax.scatter(fitted, scale, alpha=0.8)
 smoothed = lowess(scale, fitted, frac=0.7)
 ax.plot(smoothed[:, 0], smoothed[:, 1], color="crimson")
-ax.set(xlabel="Fitted Water",
+ax.set(xlabel="(c) Fitted Water",
        ylabel=r"$\sqrt{|\mathrm{standardized\ residual}|}$")
 
 # 4. Cook's distance: influence on the fit
@@ -721,7 +656,7 @@ ax.axhline(4 / n, color="crimson", linestyle="--",
            label=f"Reference 4/n = {4/n:.3f}")
 ax.set_xticks(positions)
 ax.set_xticklabels(labels, rotation=90, fontsize=8)
-ax.set(xlabel="Observation", ylabel="Cook's distance")
+ax.set(xlabel="(d) Observation", ylabel="Cook's distance")
 ax.legend()
 
 

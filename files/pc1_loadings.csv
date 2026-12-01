@@ -1,0 +1,11 @@
+Indicator,Component weights,Correlation loadings
+GDP,0.266,0.612
+Establishments,-0.190,-0.437
+Employment,0.376,0.865
+Water,0.378,0.871
+Sewage,0.241,0.555
+Treatment,0.257,0.590
+Schooling,0.392,0.902
+Formality,0.414,0.952
+Adequacy,0.388,0.894
+Investment,0.094,0.216
